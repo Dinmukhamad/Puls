@@ -66,6 +66,8 @@ test('port rooflights, crane bogies and container door hardware preserve all fiv
     [...box.min.toArray(), ...box.max.toArray()].forEach((value, axis) => near(value, bounds[index][axis], `port ${index}/${axis}`));
     assert.ok(geometry.index.count / 3 < 1100, 'port part remains below 1,100 triangles');
     assert.ok(Array.from(geometry.getAttribute('aSurf').array).some((value, i) => i % 4 === 2 && value === 7), 'hardware uses metal finish');
+    const surf = geometry.getAttribute('aSurf'), win = geometry.getAttribute('aWin');
+    for (let i = 0; i < surf.count; i++) if (surf.getZ(i) === city.FACE.pane) assert.ok(win.getX(i) > 1, `port ${index}: rooflights are glazing and never light up at night`);
     healthy(geometry); geometry.dispose();
   });
 });

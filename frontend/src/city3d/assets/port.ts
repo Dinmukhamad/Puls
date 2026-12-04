@@ -29,7 +29,8 @@ function rooflights(mb: MeshBuilder, x: number, z0: number, z1: number, h: numbe
   for (const px of [-x * .38, x * .38]) for (const side of [-1, 1]) {
     const a = middle + side * depth * .3, b = middle + side * depth * .58;
     const low = Math.min(a, b), high = Math.max(a, b), y = (z: number) => h + (depth - Math.abs(z - middle)) * pitch + .025;
-    mb.quad([[px - 1.2, y(low), low], [px - 1.2, y(high), high], [px + 1.2, y(high), high], [px + 1.2, y(low), low]], { kind: FACE.pane, col: rgb("#5dbddd"), win: [.25, 0, 0, 0] });
+    // No window number: a rooflight is glazing, not a room, so it never lights up at night (facade.ts paneLit).
+    mb.quad([[px - 1.2, y(low), low], [px - 1.2, y(high), high], [px + 1.2, y(high), high], [px + 1.2, y(low), low]], { kind: FACE.pane, col: rgb("#5dbddd") });
     // Unchamfered small rails stay within the roof's old maximum height and plan.
     for (const sx of [-1, 1]) {
       const left = px + sx * 1.2;

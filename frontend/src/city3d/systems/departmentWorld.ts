@@ -53,7 +53,9 @@ function stationWindows(material: THREE.MeshStandardNodeMaterial) {
   const level = uniform(0), side = step(.5, normalGeometry.x.abs());
   const q = vec2(mix(positionGeometry.x, positionGeometry.z, side).div(1.4), positionGeometry.y.div(1.6));
   const cell = floor(q), f = fract(q), aa = max(fwidth(q.x), fwidth(q.y));
-  const h = hash(cell.x.mul(37).add(cell.y.mul(113)).add(19));
+  // hash() turns its seed into an unsigned integer: a negative seed becomes 0 on WebGPU (and is undefined on WebGL),
+  // and the station's glass reaches below x = 0, so the cells are moved into positive numbers first.
+  const h = hash(cell.x.add(1024).mul(37).add(cell.y.add(1024).mul(113)).add(19));
   const pane = smoothstep(.07, .12, f.x).mul(float(1).sub(smoothstep(.88, .93, f.x)))
     .mul(smoothstep(.09, .15, f.y)).mul(float(1).sub(smoothstep(.85, .91, f.y)))
     .mul(float(1).sub(step(.5, normalGeometry.y.abs())))
