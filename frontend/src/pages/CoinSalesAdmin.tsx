@@ -58,7 +58,7 @@ function CoinPayments() {
           <td>{o.full_name}</td>
           <td className="num">{coins(o.coins)}</td>
           <td className="num">{tenge(o.amount_tenge)}</td>
-          <td><Badge tone={ORDER_STATUS[o.status].tone}>{ORDER_STATUS[o.status].label}</Badge>{o.testing && <span className="small secondary"> · тест</span>}{o.failure_reason && <div className="small secondary">{o.failure_reason}</div>}</td>
+          <td><Badge tone={ORDER_STATUS[o.status].tone}>{ORDER_STATUS[o.status].label}</Badge>{o.testing && <span className="small secondary"> · {o.provider === "demo" ? "демо" : "тест"}, без денег</span>}{o.failure_reason && <div className="small secondary">{o.failure_reason}</div>}</td>
           <td className="small secondary">{o.provider_payment_id ? `№ ${o.provider_payment_id}` : "—"}</td>
         </tr>)}</tbody>
       </table></div>

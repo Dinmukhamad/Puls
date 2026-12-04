@@ -121,7 +121,8 @@ async def balance(_session, user_id: int) -> int:
     return (await account(user_id)).balance
 
 
-async def test_purchase_is_off_until_payments_are_configured(client, session, operator):
+async def test_an_empty_provider_switches_the_purchase_off(client, session, operator, monkeypatch):
+    monkeypatch.setattr(settings, "PAYMENTS_PROVIDER", "")
     me = auth(await login(client, operator.login))
     shop = (await client.get("/api/v1/shop/coins", headers=me)).json()
     assert shop["enabled"] is False and shop["can_buy"] is True
@@ -265,27 +266,57 @@ async def test_heads_price_the_packages_and_see_the_payments(
     assert (await client.get("/api/v1/admin/shop/coin-orders", headers=sv)).status_code == 403
 
 
-async def test_the_practice_checkout_works_only_in_development(
-    client, session, operator, monkeypatch
-):
-    monkeypatch.setattr(settings, "PAYMENTS_PROVIDER", "test")
+async def test_the_demo_checkout_works_without_a_merchant(client, session, operator, head):
+    """The default: no contract and no keys; coins arrive without money, marked as a test."""
+    assert settings.PAYMENTS_PROVIDER == "demo"
     me = auth(await login(client, operator.login))
-    assert (await client.get("/api/v1/shop/coins", headers=me)).json()["enabled"] is False
-    monkeypatch.setattr(settings, "DEBUG", True)
     shop = (await client.get("/api/v1/shop/coins", headers=me)).json()
     assert shop["enabled"] is True and shop["testing"] is True
 
-    order = await start(client, session, operator, "coins_100")
+    # The operator comes from the site; the payment page lives on the API.
+    response = await client.post(
+        "/api/v1/shop/coins/orders",
+        json={"package_id": await package_id(session, "coins_550")},
+        headers={**me, "Origin": "https://web.puls.test"},
+    )
+    assert response.status_code == 201, response.text
+    order = response.json()
     page_url = order["redirect_url"]
-    assert "/api/v1/payments/test/" in page_url and "key=" in page_url
+    assert page_url.startswith("http://test/api/v1/payments/demo/") and "key=" in page_url
     page = await client.get(page_url)
-    assert page.status_code == 200 and "Учебная страница оплаты" in page.text and "500" in page.text
-    wrong = await client.get(page_url.split("?")[0] + "?key=wrong")
-    assert wrong.status_code == 404
+    assert page.status_code == 200
+    assert "ДЕМО" in page.text and "Оплатить 2\u00a0500 ₸" in page.text
+    assert 'name="card' not in page.text  # the demo card is shown, never sent
+    assert (await client.get(page_url.split("?")[0] + "?key=wrong")).status_code == 404
+
     key = page_url.split("key=")[1]
     paid = await client.post(page_url.split("?")[0], data={"key": key, "result": "paid"})
-    assert paid.status_code == 303 and paid.headers["location"].endswith(order["public_id"])
-    assert await balance(session, operator.id) == 100
+    assert paid.status_code == 303
+    assert paid.headers["location"] == f"https://web.puls.test/shop/coins?order={order['public_id']}"
+    assert await balance(session, operator.id) == 550
+    again = await client.post(page_url.split("?")[0], data={"key": key, "result": "paid"})
+    assert again.status_code == 303 and await balance(session, operator.id) == 550
+
+    # Demo money is not money: the month report sells nothing.
+    report = (await client.get(
+        "/api/v1/admin/economy/report", headers=auth(await login(client, head.login))
+    )).json()
+    assert report["issued"]["bought"] == 550 and report["coins_sold_tenge"] == 0
+
+
+async def test_the_demo_card_can_be_declined_or_cancelled(client, session, operator):
+    for choice, reason in (
+        ({"result": "declined"}, "Банк отклонил платёж (демо)"),
+        ({"result": "paid", "action": "cancel"}, "Оплата отменена"),
+    ):
+        order = await start(client, session, operator, "coins_100")
+        url, key = order["redirect_url"].split("?key=")
+        assert (await client.post(url, data={"key": key, **choice})).status_code == 303
+        me = auth(await login(client, operator.login))
+        state = (await client.get(
+            f"/api/v1/shop/coins/orders/{order['public_id']}", headers=me)).json()
+        assert (state["status"], state["failure_reason"]) == ("failed", reason)
+    assert await balance(session, operator.id) == 0
 
 
 async def test_operators_role_is_required_even_with_a_section_grant(client, session, gateway):

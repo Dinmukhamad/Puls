@@ -66,9 +66,9 @@ class Settings(BaseSettings):
     YANDEX_FOLDER_ID: str = Field(default="", pattern=r"^(?:[a-z0-9]{1,50})?$")
 
     # --- Покупка коинов за деньги (docs/COIN_PURCHASE.md) ---
-    #: Пусто - покупка выключена; "freedompay" - оплата через Freedom Pay;
-    #: "test" - учебная страница оплаты без денег, работает только при DEBUG=true.
-    PAYMENTS_PROVIDER: str = Field(default="", pattern=r"^(?:|freedompay|test)$")
+    #: "demo" (по умолчанию) - демо-оплата: страница оплаты Puls, деньги не списываются,
+    #: договор и ключи не нужны; "freedompay" - настоящая оплата; пусто - покупка выключена.
+    PAYMENTS_PROVIDER: str = Field(default="demo", pattern=r"^(?:|freedompay|demo)$")
     FREEDOMPAY_API_URL: str = "https://api.freedompay.kz"
     FREEDOMPAY_MERCHANT_ID: str = Field(default="", pattern=r"^\d{0,20}$")
     #: Секретный ключ для приёма платежей из кабинета Freedom Pay. Только на сервере.

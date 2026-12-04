@@ -26,6 +26,8 @@ export interface CoinOrder {
 }
 export interface CoinShop {
   enabled: boolean;
+  /** "demo": Puls's own demo payment page, no money; "freedompay": real payments. */
+  provider: "demo" | "freedompay" | null;
   testing: boolean;
   can_buy: boolean;
   coin_rate_tenge: number;

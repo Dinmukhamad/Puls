@@ -323,6 +323,8 @@ async def report(session: AsyncSession, year: int, month: int) -> dict:
     sold_tenge = await session.scalar(
         select(func.coalesce(func.sum(CoinOrder.amount_tenge), 0)).where(
             CoinOrder.status == CoinOrderStatus.PAID,
+            # Demo and test payments bring no money.
+            CoinOrder.testing.is_(False),
             CoinOrder.paid_at >= start,
             CoinOrder.paid_at < end,
         )

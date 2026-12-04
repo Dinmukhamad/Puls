@@ -80,7 +80,8 @@ export const ROLE_NAVIGATION: Record<Role, readonly NavItem[]> = {
     // Право доступа прежнее — routeSection сопоставляет /games с разделом
     // rewards, так что отдельный пункт ничего не открывает сверх былого.
     section("wheel", "Удача", GiftIcon, [tab("/games?tab=wheel", "Сундук дня")], ["/games"]),
-    section("rewards", "Награды", StoreIcon, [tab("/shop", "Магазин")]),
+    // «Купить коины» (/shop/coins, docs/COIN_PURCHASE.md) — та же секция rewards, что и магазин.
+    section("rewards", "Награды", StoreIcon, [tab("/shop", "Магазин"), tab("/shop/coins", "Купить коины")]),
     ACCOUNT_SECTION,
   ],
   supervisor: [staffHome, team(false, true), analytics(true), staffLearning, coinHistory, motivation(true), QR_ACCESS_SECTION, ACCOUNT_SECTION],

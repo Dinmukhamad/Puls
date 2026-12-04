@@ -30,7 +30,7 @@ from app.services import coins as coins_service
 from app.services import freedompay
 
 FREEDOMPAY = "freedompay"
-TEST = "test"
+DEMO = "demo"
 #: Не больше стольких неоплаченных заказов у оператора за час: защита от случайных повторов.
 PENDING_PER_HOUR = 5
 #: Статус у Freedom Pay спрашиваем не чаще, чем раз в столько секунд на заказ.
@@ -52,9 +52,9 @@ DEFAULT_PACKAGES: tuple[dict, ...] = (
 def provider() -> str | None:
     """Через что принимаем оплату сейчас; ``None`` - покупка выключена."""
     kind = settings.PAYMENTS_PROVIDER
-    if kind == TEST:
-        # Учебная страница оплаты зачисляет коины без денег: только для разработки.
-        return TEST if settings.DEBUG else None
+    if kind == DEMO:
+        # Демо-оплата: своя страница оплаты, коины зачисляются без денег (docs/COIN_PURCHASE.md).
+        return DEMO
     if kind == FREEDOMPAY:
         return FREEDOMPAY if freedompay.configured() else None
     return None
@@ -62,7 +62,7 @@ def provider() -> str | None:
 
 def testing() -> bool:
     kind = provider()
-    return kind == TEST or (kind == FREEDOMPAY and settings.FREEDOMPAY_TESTING_MODE)
+    return kind == DEMO or (kind == FREEDOMPAY and settings.FREEDOMPAY_TESTING_MODE)
 
 
 def can_buy(user: User) -> bool:
@@ -74,13 +74,9 @@ def _aware(moment: datetime | None) -> datetime | None:
     return moment.replace(tzinfo=UTC) if moment and moment.tzinfo is None else moment
 
 
-def _web_url() -> str:
-    return (settings.PUBLIC_WEB_URL or settings.PUBLIC_API_URL).rstrip("/")
-
-
-def test_token(order: CoinOrder) -> str:
-    """Ключ учебной страницы оплаты: открыть её может только тот, кому её выдали."""
-    message = f"coin-order-test:{order.public_id}".encode()
+def demo_token(order: CoinOrder) -> str:
+    """Ключ демо-страницы оплаты: открыть её может только тот, кому её выдали."""
+    message = f"coin-order-demo:{order.public_id}".encode()
     return hmac.new(settings.SECRET_KEY.encode(), message, "sha256").hexdigest()[:32]
 
 
@@ -91,8 +87,15 @@ async def packages(session: AsyncSession, *, active_only: bool = True) -> list[C
     return list(await session.scalars(query))
 
 
-async def create_order(session: AsyncSession, user: User, package_id: int) -> CoinOrder:
-    """Создаёт заказ и страницу оплаты. Коины не зачисляются, пока платёж не подтверждён."""
+async def create_order(
+    session: AsyncSession, user: User, package_id: int, *, api_base: str, web_base: str
+) -> CoinOrder:
+    """
+    Создаёт заказ и страницу оплаты. Коины не зачисляются, пока платёж не подтверждён.
+
+    ``api_base`` и ``web_base`` - публичные адреса API и сайта (без косой черты в конце):
+    по ним строятся страница оплаты и адрес возврата оператора.
+    """
     kind = provider()
     if kind is None:
         raise ConflictError("Покупка коинов пока не подключена", code="payments_disabled")
@@ -127,11 +130,13 @@ async def create_order(session: AsyncSession, user: User, package_id: int) -> Co
     )
     session.add(order)
     await session.flush()
+    return_url = f"{web_base}/shop/coins?order={order.public_id}"
+    order.meta = {"return_url": return_url}
 
-    if kind == TEST:
-        base = settings.PUBLIC_API_URL.rstrip("/")
+    if kind == DEMO:
         order.redirect_url = (
-            f"{base}{settings.API_V1_PREFIX}/payments/test/{order.public_id}?key={test_token(order)}"
+            f"{api_base}{settings.API_V1_PREFIX}/payments/demo/{order.public_id}"
+            f"?key={demo_token(order)}"
         )
     else:
         try:
@@ -142,7 +147,7 @@ async def create_order(session: AsyncSession, user: User, package_id: int) -> Co
                 user_id=user.id,
                 email=user.email,
                 phone=user.phone,
-                return_url=f"{_web_url()}/shop/coins?order={order.public_id}",
+                return_url=return_url,
             )
         except freedompay.FreedomPayError as exc:
             order.status = CoinOrderStatus.FAILED

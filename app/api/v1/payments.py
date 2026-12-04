@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import hmac
 import logging
+import re
 from html import escape
 from typing import Annotated, Literal
 
@@ -59,6 +60,7 @@ async def coin_shop(session: SessionDep, user: CurrentUser) -> CoinShopOut:
     rules = await get_rules(session)
     return CoinShopOut(
         enabled=coin_purchase.provider() is not None,
+        provider=coin_purchase.provider(),
         testing=coin_purchase.testing(),
         can_buy=coin_purchase.can_buy(user),
         coin_rate_tenge=rules.coin_rate_tenge,
@@ -74,11 +76,37 @@ async def coin_shop(session: SessionDep, user: CurrentUser) -> CoinShopOut:
     summary="Начать оплату пакета коинов",
 )
 async def start_order(
-    session: SessionDep, user: CurrentUser, payload: CoinOrderCreate
+    request: Request, session: SessionDep, user: CurrentUser, payload: CoinOrderCreate
 ) -> CoinOrderOut:
-    """Создаёт заказ и возвращает ``redirect_url`` - страницу оплаты платёжной системы."""
-    order = await coin_purchase.create_order(session, user, payload.package_id)
+    """Создаёт заказ и возвращает ``redirect_url`` - страницу оплаты."""
+    order = await coin_purchase.create_order(
+        session, user, payload.package_id, api_base=_api_base(request), web_base=_web_base(request)
+    )
     return _order_out(order)
+
+
+_ORIGIN = re.compile(r"^https?://[A-Za-z0-9.-]+(?::\d{1,5})?$")
+
+
+def _api_base(request: Request) -> str:
+    """Публичный адрес API: из настроек, иначе - по запросу за прокси (Render, Caddy)."""
+    if settings.PUBLIC_API_URL:
+        return settings.PUBLIC_API_URL.rstrip("/")
+    proto = request.headers.get("x-forwarded-proto", request.url.scheme).split(",")[0].strip()
+    headers = request.headers
+    host = headers.get("x-forwarded-host") or headers.get("host") or request.url.netloc
+    return f"{proto}://{host}"
+
+
+def _web_base(request: Request) -> str:
+    """Куда вернуть оператора: из настроек, иначе - на сайт, с которого он пришёл (Origin)."""
+    if settings.PUBLIC_WEB_URL:
+        return settings.PUBLIC_WEB_URL.rstrip("/")
+    origin = request.headers.get("origin", "")
+    allowed = settings.CORS_ORIGINS
+    if _ORIGIN.match(origin) and ("*" in allowed or origin in allowed):
+        return origin
+    return _api_base(request)
 
 
 @router.get("/shop/coins/orders/{public_id}", response_model=CoinOrderOut, summary="Статус заказа")
@@ -137,65 +165,129 @@ async def freedompay_result(request: Request, session: SessionDep) -> Response:
 
 
 # --------------------------------------------------------------------------- #
-# Учебная страница оплаты (PAYMENTS_PROVIDER=test, только при DEBUG)
+# Демо-оплата (PAYMENTS_PROVIDER=demo): своя страница оплаты, деньги не списываются
 # --------------------------------------------------------------------------- #
 
 
-async def _test_order(session: SessionDep, public_id: str, key: str) -> CoinOrder:
+async def _demo_order(session: SessionDep, public_id: str, key: str) -> CoinOrder:
     order = await coin_purchase.by_public_id(session, public_id)
     if (
-        coin_purchase.provider() != coin_purchase.TEST
-        or order is None
-        or order.provider != coin_purchase.TEST
-        or not hmac.compare_digest(key, coin_purchase.test_token(order))
+        order is None
+        or order.provider != coin_purchase.DEMO
+        or not hmac.compare_digest(key, coin_purchase.demo_token(order))
     ):
         raise NotFoundError("Страница оплаты не найдена")
     return order
 
 
-@router.get("/payments/test/{public_id}", include_in_schema=False, response_class=HTMLResponse)
-async def test_checkout(session: SessionDep, public_id: str, key: str = "") -> HTMLResponse:
-    order = await _test_order(session, public_id, key)
+def _return_url(order: CoinOrder) -> str:
+    url = str((order.meta or {}).get("return_url") or "")
+    if url.startswith(("https://", "http://", "/")):
+        return url
+    return f"{(settings.PUBLIC_WEB_URL or '').rstrip('/')}/shop/coins?order={order.public_id}"
+
+
+_DEMO_STYLE = """
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;
+padding:24px 16px;color:#14171f;
+font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+background:linear-gradient(160deg,#eef2f8,#e3e9f3)}
+main{width:100%;max-width:440px;background:#fff;border-radius:20px;box-shadow:0 18px 50px #1a243a1f;
+overflow:hidden}
+header{display:flex;align-items:center;justify-content:space-between;padding:18px 24px;
+border-bottom:1px solid #eceff4}
+.brand{font-weight:800;font-size:18px;letter-spacing:-.01em}
+.brand span{color:#6b7280;font-weight:600}
+.pill{font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;background:#fff4d6;
+color:#8a5a00}
+.order{padding:20px 24px 6px}.order small{color:#6b7280;font-size:13px}
+.sum{font-size:34px;font-weight:800;letter-spacing:-.02em;margin:2px 0}.what{color:#374151}
+.note{margin:14px 24px 0;padding:10px 12px;border-radius:12px;background:#f3f6fb;color:#374151;
+font-size:13.5px}
+form{padding:18px 24px 24px;display:grid;gap:14px}
+label{display:grid;gap:6px;font-size:13px;font-weight:600;color:#4b5563}
+.card{display:grid;gap:12px;padding:16px;border-radius:16px;
+background:linear-gradient(135deg,#1f2a44,#36507e);color:#fff}
+.card label{color:#c9d4ea}.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.card input{width:100%;font:inherit;font-size:16px;letter-spacing:.04em;padding:10px 12px;
+border-radius:10px;border:1px solid #ffffff33;background:#ffffff14;color:#fff}
+fieldset{border:0;margin:0;padding:0;display:grid;gap:8px}
+legend{font-size:13px;font-weight:600;color:#4b5563;margin-bottom:6px}
+.opt{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1.5px solid #e5e7eb;
+border-radius:12px;font-size:15px;font-weight:500;color:#14171f;cursor:pointer}
+.opt:has(input:checked){border-color:#2563eb;background:#eff4ff}
+button{font:inherit;font-weight:700;font-size:16px;padding:14px;border-radius:12px;border:0;
+background:#2563eb;color:#fff;cursor:pointer}button:disabled{opacity:.7;cursor:wait}
+.ghost{background:transparent;color:#4b5563;font-weight:600;padding:8px}
+.done{padding:24px;display:grid;gap:14px}.done a{text-align:center;text-decoration:none;
+font-weight:700;padding:14px;border-radius:12px;background:#2563eb;color:#fff}
+footer{padding:0 24px 20px;color:#9ca3af;font-size:12px;text-align:center}
+"""
+
+
+@router.get("/payments/demo/{public_id}", include_in_schema=False, response_class=HTMLResponse)
+async def demo_checkout(session: SessionDep, public_id: str, key: str = "") -> HTMLResponse:
+    """Демо-страница оплаты: выглядит как платёжная форма, но данные карты не принимает."""
+    order = await _demo_order(session, public_id, key)
     amount = f"{order.amount_tenge:,}".replace(",", "\u00a0")
-    done = order.status != CoinOrderStatus.PENDING
-    buttons = (
-        f'<p class="note">Заказ уже обработан: {escape(order.status)}.</p>'
-        if done
-        else '<button name="result" value="paid">Оплатить</button>'
-        '<button name="result" value="failed" class="ghost">Отказаться</button>'
-    )
+    back = escape(_return_url(order))
+    if order.status != CoinOrderStatus.PENDING:
+        state = "Оплачен" if order.status == CoinOrderStatus.PAID else "Не оплачен"
+        body = (
+            f'<div class="done"><p>Этот заказ уже обработан: <b>{state}</b>.</p>'
+            f'<a href="{back}">Вернуться в Puls</a></div>'
+        )
+    else:
+        body = f"""<p class="note">Демо-оплата: деньги не списываются. Настоящую карту вводить
+не нужно — данные демо-карты уже заполнены и никуда не отправляются.</p>
+<form method="post" id="pay">
+<input type="hidden" name="key" value="{escape(key)}">
+<div class="card" aria-label="Демо-карта">
+<label>Номер карты<input value="4242 4242 4242 4242" readonly autocomplete="off"></label>
+<div class="row"><label>Срок<input value="12/30" readonly autocomplete="off"></label>
+<label>CVC<input value="•••" readonly autocomplete="off"></label></div>
+</div>
+<fieldset><legend>Чем закончится оплата</legend>
+<label class="opt"><input type="radio" name="result" value="paid" checked>
+Банк одобрил платёж</label>
+<label class="opt"><input type="radio" name="result" value="declined"> Банк отклонил платёж</label>
+</fieldset>
+<button type="submit" id="go">Оплатить {amount} ₸</button>
+<button type="submit" name="action" value="cancel" class="ghost" formnovalidate>
+Отменить и вернуться в Puls</button>
+</form>
+<script>document.getElementById("pay").addEventListener("submit",function(e){{
+var go=document.getElementById("go");if(e.submitter===go){{go.disabled=true;
+go.textContent="Обрабатываем платёж…";}}}});</script>"""
     return HTMLResponse(f"""<!doctype html><html lang="ru"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>Учебная оплата</title>
-<style>body{{font:16px/1.5 system-ui,sans-serif;background:#eef2f7;margin:0;display:grid;
-place-items:center;min-height:100vh}}main{{background:#fff;border-radius:16px;padding:28px;
-max-width:380px;width:calc(100% - 32px);box-shadow:0 10px 30px #0001}}
-h1{{font-size:20px;margin:0 0 8px}}.sum{{font-size:32px;font-weight:700;margin:12px 0}}
-.warn{{background:#fff4d6;border-radius:10px;padding:10px 12px;font-size:14px}}
-form{{display:grid;gap:10px;margin-top:18px}}button{{font:inherit;font-weight:600;padding:12px;
-border-radius:10px;border:0;background:#2563eb;color:#fff;cursor:pointer}}
-button.ghost{{background:#e5e7eb;color:#111}}.note{{color:#555}}</style></head><body><main>
-<h1>Учебная страница оплаты</h1>
-<p class="warn">Это не настоящая оплата: деньги не списываются.
-Страница работает только в режиме разработки.</p>
-<div class="sum">{amount} ₸</div><p>{order.coins} коинов для Puls</p>
-<form method="post"><input type="hidden" name="key" value="{escape(key)}">{buttons}</form>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>Оплата коинов · Puls</title>
+<style>{_DEMO_STYLE}</style></head><body><main>
+<header><div class="brand">Puls <span>· оплата</span></div><span class="pill">ДЕМО</span></header>
+<div class="order"><small>К оплате</small><div class="sum">{amount} ₸</div>
+<div class="what">{order.coins} коинов на баланс Puls</div></div>
+{body}
+<footer>В боевом режиме здесь будет защищённая страница Freedom Pay.</footer>
 </main></body></html>""")
 
 
-@router.post("/payments/test/{public_id}", include_in_schema=False)
-async def test_checkout_submit(request: Request, session: SessionDep, public_id: str) -> Response:
+@router.post("/payments/demo/{public_id}", include_in_schema=False)
+async def demo_checkout_submit(request: Request, session: SessionDep, public_id: str) -> Response:
     form = await request.form()
-    order = await _test_order(session, public_id, str(form.get("key", "")))
+    order = await _demo_order(session, public_id, str(form.get("key", "")))
+    # «Отменить» is its own button; otherwise the chosen outcome of the demo card decides.
+    result = "cancelled" if form.get("action") == "cancel" else str(form.get("result") or "paid")
     if order.status == CoinOrderStatus.PENDING:
-        paid = form.get("result") == "paid"
+        paid = result == "paid"
+        reason = None if paid else (
+            "Банк отклонил платёж (демо)" if result == "declined" else "Оплата отменена"
+        )
         await coin_purchase.settle(
             session, order, paid=paid, amount=str(order.amount_tenge), currency="KZT",
-            payment_id=f"test-{order.id}", testing_payment=True,
-            reason=None if paid else "Оплата отменена", source="test",
+            payment_id=f"demo-{order.id}", testing_payment=True, reason=reason, source="demo",
         )
         await session.commit()
-    base = (settings.PUBLIC_WEB_URL or "").rstrip("/")
-    return RedirectResponse(f"{base}/shop/coins?order={order.public_id}", status.HTTP_303_SEE_OTHER)
+    return RedirectResponse(_return_url(order), status.HTTP_303_SEE_OTHER)
 
 
 # --------------------------------------------------------------------------- #

@@ -44,10 +44,12 @@ function Checkout({ shop }: { shop: CoinShop }) {
   if (!selected) return <Card><EmptyState title="Пакетов коинов пока нет" hint="Руководитель ещё не выставил пакеты на продажу." /></Card>;
   const busy = pay.isPending || pay.isSuccess;
   const bonus = bonusPercent(selected, shop.coin_rate_tenge);
+  const demo = shop.provider === "demo";
   return <div className="coins-checkout">
     <section className="coins-choice" aria-labelledby="coins-choice-title">
       <h2 id="coins-choice-title" className="coins-step"><span aria-hidden="true">1</span>Выберите пакет</h2>
-      {shop.testing && <p className="coins-test" role="note"><AlertIcon size={18} />Тестовый режим: деньги не списываются, оплата проходит тестовой картой.</p>}
+      {demo ? <p className="coins-test" role="note"><AlertIcon size={18} />Демо-оплата: деньги не списываются, настоящая карта не нужна. Коины придут на баланс.</p>
+        : shop.testing && <p className="coins-test" role="note"><AlertIcon size={18} />Тестовый режим: деньги не списываются, оплата проходит тестовой картой.</p>}
       <div className="coins-packages" role="radiogroup" aria-label="Пакет коинов">
         {packages.map((p) => {
           const extra = bonusPercent(p, shop.coin_rate_tenge);
@@ -75,7 +77,9 @@ function Checkout({ shop }: { shop: CoinShop }) {
       <Button variant="primary" size="l" block disabled={busy} onClick={() => pay.mutate()}>
         {busy ? "Открываем страницу оплаты…" : `Оплатить ${tenge(selected.price_tenge)}`}
       </Button>
-      <p className="coins-secure"><LockIcon size={16} />Оплата картой Visa или Mastercard на защищённой странице Freedom Pay. Данные карты вводятся там и не попадают в Puls.</p>
+      <p className="coins-secure"><LockIcon size={16} />{demo
+        ? "Откроется демо-страница оплаты: данные демо-карты уже заполнены, настоящую карту вводить не нужно."
+        : "Оплата картой Visa или Mastercard на защищённой странице Freedom Pay. Данные карты вводятся там и не попадают в Puls."}</p>
       <ul className="coins-facts">
         <li>Коины зачислятся сразу после подтверждения оплаты — вы вернётесь на эту страницу.</li>
         <li>Тратятся как обычные: в магазине бонусов, в городе и на ленте удачи.</li>
@@ -124,7 +128,7 @@ function OrderResult({ publicId, onClose }: { publicId: string; onClose: () => v
 function Orders({ orders }: { orders: CoinOrder[] }) {
   return <Card title="Мои покупки" subtitle="Последние 10 заказов" padded={false}>
     <ul className="coins-orders">{orders.map((order) => <li key={order.public_id}>
-      <span className="coins-orders__what"><strong>{coins(order.coins)} {plural(order.coins, "коин", "коина", "коинов")}</strong><span>{dateTime(order.created_at)}{order.testing ? " · тестовый" : ""}</span></span>
+      <span className="coins-orders__what"><strong>{coins(order.coins)} {plural(order.coins, "коин", "коина", "коинов")}</strong><span>{dateTime(order.created_at)}{order.testing ? " · без оплаты (демо или тест)" : ""}</span></span>
       <span className="coins-orders__sum">{tenge(order.amount_tenge)}</span>
       <Badge tone={ORDER_STATUS[order.status].tone}>{ORDER_STATUS[order.status].label}</Badge>
       {order.status === "pending" && order.redirect_url && <a className="coins-orders__resume" href={order.redirect_url}>Продолжить оплату</a>}

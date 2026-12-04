@@ -57,6 +57,8 @@ class CoinOrderOut(BaseModel):
 class CoinShopOut(BaseModel):
     #: Покупка подключена на сервере.
     enabled: bool
+    #: "demo" - демо-оплата без денег, "freedompay" - настоящая оплата, None - выключено.
+    provider: str | None = None
     #: Платежи тестовые: деньги не списываются.
     testing: bool
     #: Покупать могут только операторы.
