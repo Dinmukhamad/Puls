@@ -6,6 +6,7 @@ import { cabinet, shop } from "../api/endpoints";
 import type { ShopItemForOperator, ShopRequestStatus } from "../api/types";
 import { Sheet } from "../components/Sheet";
 import { useToast } from "../components/Toast";
+import { AccessLink as Link } from "../components/AccessLink";
 import { AlertIcon } from "../components/icons";
 import "./shop.css";
 import {
@@ -180,6 +181,7 @@ export function ShopPage() {
           <h1 className="page-title">Магазин бонусов</h1>
           <p className="page-subtitle">Коины не сгорают — тратьте сразу или копите на крупный бонус</p>
         </div>
+        <Link hideWhenDenied className="btn btn--secondary btn--m" to="/shop/coins">Купить коины</Link>
       </div>
 
       <section className="shop-wallet" aria-label="Мой баланс" data-tour="shop-wallet">

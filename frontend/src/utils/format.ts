@@ -91,6 +91,7 @@ export const TX_LABELS: Record<string, string> = {
   city_contribution: "Взнос в проект района",
   fine: "Штраф",
   game_stake: "Платная попытка или билет",
+  coin_purchase: "Покупка коинов",
 };
 
 export const REQUEST_STATUS_LABELS: Record<string, string> = {

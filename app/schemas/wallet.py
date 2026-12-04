@@ -37,6 +37,8 @@ class WalletSummary(BaseModel):
     refunded: int
     accounts: int
     earned_total: int
+    #: Коины, купленные за деньги за выбранные даты (docs/COIN_PURCHASE.md).
+    bought: int = 0
 
 
 class WalletReport(BaseModel):

@@ -36,6 +36,7 @@ ISSUED = {
     "learning": (TxType.LEARNING_REWARD, TxType.ACHIEVEMENT_REWARD),
     "games": (TxType.GAME_REWARD,),
     "manual": (TxType.MANUAL_CREDIT,),
+    "bought": (TxType.COIN_PURCHASE,),
 }
 BURNED = {
     "city": (TxType.CITY_BUILD, TxType.CITY_CONTRIBUTION),
@@ -281,7 +282,8 @@ async def report(session: AsyncSession, year: int, month: int) -> dict:
             CoinTransaction.created_at >= start,
             CoinTransaction.created_at < end,
             CoinTransaction.amount > 0,
-            CoinTransaction.tx_type != TxType.PURCHASE_REFUND,
+            # Income is what operators earn: shop refunds and coins bought for money are not.
+            CoinTransaction.tx_type.not_in(coins_service.NOT_EARNED),
             User.role == Role.OPERATOR,
         )
         .group_by(CoinTransaction.user_id)
@@ -315,6 +317,16 @@ async def report(session: AsyncSession, year: int, month: int) -> dict:
         )
     )
     debts = await session.scalar(select(func.coalesce(func.sum(CoinAccount.fine_debt), 0)))
+    # Money operators paid for coins this month (docs/COIN_PURCHASE.md).
+    from app.models.payment import CoinOrder, CoinOrderStatus
+
+    sold_tenge = await session.scalar(
+        select(func.coalesce(func.sum(CoinOrder.amount_tenge), 0)).where(
+            CoinOrder.status == CoinOrderStatus.PAID,
+            CoinOrder.paid_at >= start,
+            CoinOrder.paid_at < end,
+        )
+    )
     return {
         "year": year,
         "month": month,
@@ -334,4 +346,5 @@ async def report(session: AsyncSession, year: int, month: int) -> dict:
         "shop_budget_tenge": rules.shop_monthly_budget_tenge,
         "coin_rate_tenge": rules.coin_rate_tenge,
         "fine_debt": int(debts or 0),
+        "coins_sold_tenge": int(sold_tenge or 0),
     }

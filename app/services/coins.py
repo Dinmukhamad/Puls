@@ -20,13 +20,17 @@ from app.models.coin import CoinTransaction
 from app.models.enums import TX_GROUPS, TxType
 from app.models.user import CoinAccount, User
 
+#: Positive entries that are not earnings: a shop refund returns spent coins, and coins bought
+#: for money (docs/COIN_PURCHASE.md) must not buy levels, achievements or progress.
+NOT_EARNED = (TxType.PURCHASE_REFUND, TxType.COIN_PURCHASE)
+
 
 def earned_contribution():
     """Purchases/refunds never grow progress; corrections can reverse an erroneous award."""
     return case(
         (CoinTransaction.tx_type == TxType.CORRECTION, CoinTransaction.amount),
         (
-            (CoinTransaction.amount > 0) & (CoinTransaction.tx_type != TxType.PURCHASE_REFUND),
+            (CoinTransaction.amount > 0) & CoinTransaction.tx_type.not_in(NOT_EARNED),
             CoinTransaction.amount,
         ),
         else_=0,

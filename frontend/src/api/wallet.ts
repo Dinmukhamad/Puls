@@ -18,7 +18,9 @@ export interface WalletOperator {
   available: number;
 }
 export interface WalletReport {
-  summary: { balance: number; reserved: number; available: number; earned_total: number; awarded: number; spent: number; refunded: number; accounts: number };
+  summary: { balance: number; reserved: number; available: number; earned_total: number; awarded: number; spent: number; refunded: number; accounts: number;
+    /** Coins bought for money over the dates (docs/COIN_PURCHASE.md); older servers omit it. */
+    bought?: number };
   history: Page<WalletTransaction>;
 }
 export interface WalletGroup { group_id: number; name: string; operators_count: number }

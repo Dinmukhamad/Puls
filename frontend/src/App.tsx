@@ -19,6 +19,7 @@ import { CabinetPage } from "./pages/CabinetPage";
 import { RatingPage } from "./pages/RatingPage";
 import { RacePage } from "./pages/RacePage";
 import { ShopPage } from "./pages/ShopPage";
+import { CoinsPage } from "./pages/CoinsPage";
 import { UsersPage } from "./pages/UsersPage";
 import { GroupsPage } from "./pages/GroupsPage";
 import { PersonWindow, UserDetailPage } from "./pages/UserDetailPage";
@@ -107,6 +108,7 @@ export function App() {
         <Route path="/rating" element={<RatingPage />} />
         <Route path="/race" element={<RacePage />} />
         <Route path="/shop" element={<ShopPage />} />
+        <Route path="/shop/coins" element={<CoinsPage />} />
         <Route path="/profile" element={<Suspense fallback={<Skeleton height={300} />}><ProfilePage /></Suspense>} />
         <Route path="/sessions" element={<Navigate to="/admin/sessions" replace />} />
         {/* «Мой прогресс» is gone: the level and the nearest achievements are in the cabinet. */}

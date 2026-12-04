@@ -18,6 +18,7 @@ export function WalletCard({ balance }: { balance: BalanceBlock }) {
       <p className="small secondary">Обменивайте коины на награды в магазине.</p>
       <div className="cabinet-wallet__actions">
         <Link hideWhenDenied className="btn btn--primary btn--m" to="/shop">В магазин</Link>
+        <Link hideWhenDenied className="btn btn--secondary btn--m" to="/shop/coins">Купить коины</Link>
         <Link hideWhenDenied className="btn btn--secondary btn--m" to="/wallet">История операций</Link>
       </div>
     </div>

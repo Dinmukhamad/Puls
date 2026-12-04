@@ -31,7 +31,8 @@ export type TxType =
   | "city_build"
   | "city_contribution"
   | "fine"
-  | "game_stake";
+  | "game_stake"
+  | "coin_purchase";
 
 export interface Token {
   access_token: string;

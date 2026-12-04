@@ -59,6 +59,7 @@ from app.models.enums import (
 from app.models.games import Raffle, RaffleEntry, WheelConfig, WheelSpin
 from app.models.learning import LearningAttempt, LearningAward, LearningContent
 from app.models.oktell import OktellEvent
+from app.models.payment import CoinOrder, CoinPackage
 from app.models.progress import Notification, ProgressLevel
 from app.models.scenario import ScenarioAttempt
 from app.models.session import LoginSession
@@ -95,6 +96,8 @@ __all__ = [
     "CitySituations",
     "CityWorld",
     "CoinAccount",
+    "CoinOrder",
+    "CoinPackage",
     "CoinTransaction",
     "ContestMonth",
     "ContestWeek",

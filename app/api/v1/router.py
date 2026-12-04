@@ -28,6 +28,7 @@ from app.api.v1 import (
     games,
     learning,
     oktell,
+    payments,
     progress,
     rating,
     scenarios,
@@ -63,6 +64,7 @@ api_router.include_router(telegram.router)
 api_router.include_router(cabinet.router)
 api_router.include_router(rating.router)
 api_router.include_router(shop.router)
+api_router.include_router(payments.router)
 api_router.include_router(admin_panel.router)
 api_router.include_router(admin_weeks.router)
 api_router.include_router(economy.router)

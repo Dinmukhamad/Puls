@@ -55,6 +55,7 @@ async def test_wallet_date_totals_types_and_current_balance(client, session, ope
         "awarded": 100,
         "spent": 40,
         "refunded": 20,
+        "bought": 0,
     }
     assert data["history"]["total"] == 3
     assert len(data["history"]["items"]) == 1

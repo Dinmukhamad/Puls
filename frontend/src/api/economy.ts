@@ -14,12 +14,14 @@ export interface MonthOption { year: number; month: number; label: string; name:
 /** The month's coin economy (app/services/economy.py report). */
 export interface EconomyReport {
   year: number; month: number; operators: number; earners: number;
-  issued: Record<"results" | "contest" | "gratitude" | "learning" | "games" | "manual", number>;
+  issued: Record<"results" | "contest" | "gratitude" | "learning" | "games" | "manual" | "bought", number>;
   burned: Record<"city" | "shop" | "games" | "fines" | "manual", number>;
   corrections: number; total_issued: number; total_burned: number; net: number;
   average_income: number; median_balance: number; months_held: number | null;
   signal: "inflation" | "shortage" | "balanced" | "no_data";
   shop_tenge: number; shop_budget_tenge: number; coin_rate_tenge: number; fine_debt: number;
+  /** Money operators paid for coins this month (docs/COIN_PURCHASE.md). */
+  coins_sold_tenge: number;
 }
 
 const month = (year?: number, value?: number) => (year && value ? `?year=${year}&month=${value}` : "");

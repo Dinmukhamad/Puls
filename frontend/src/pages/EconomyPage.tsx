@@ -2,13 +2,17 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { economy, type EconomyReport } from "../api/economy";
 import { Badge, Card, ErrorState, KPI, RowsSkeleton, Select } from "../components/ui";
+import { tenge } from "../api/coins";
+import { useAuth } from "../auth/AuthContext";
 import { coins } from "../utils/format";
+import { CoinSalesAdmin } from "./CoinSalesAdmin";
 import "./configuration.css";
 import "./motivation.css";
 
 const ISSUED: Record<keyof EconomyReport["issued"], string> = {
   results: "Показатели и дисциплина", contest: "Места и номинации месяца", gratitude: "Благодарности водителей",
   learning: "Обучение и достижения", games: "Лента удачи и розыгрыши", manual: "Ручные начисления",
+  bought: "Куплено за деньги",
 };
 const BURNED: Record<keyof EconomyReport["burned"], string> = {
   city: "Город: постройки и проекты", shop: "Магазин бонусов", games: "Платные попытки и билеты",
@@ -32,6 +36,7 @@ function months() {
 
 /** The month's coin economy for heads and supervisors (docs/COIN_ECONOMY.md): issued against burned. */
 export function EconomyPage() {
+  const { user } = useAuth();
   const options = months();
   const [picked, setPicked] = useState(options[0]);
   const query = useQuery({ queryKey: ["economy-report", picked.year, picked.month], queryFn: () => economy.report(picked.year, picked.month) });
@@ -42,6 +47,7 @@ export function EconomyPage() {
     {query.isLoading && <RowsSkeleton />}
     {query.isError && <ErrorState error={query.error} onRetry={() => query.refetch()} />}
     {query.data && <Report data={query.data} />}
+    {(user?.role === "head" || user?.role === "admin") && <CoinSalesAdmin rate={query.data?.coin_rate_tenge} />}
   </div>;
 }
 
@@ -57,6 +63,7 @@ function Report({ data }: { data: EconomyReport }) {
       <KPI label="Средний доход оператора" value={coins(data.average_income)} unit="коинов" hint={`Заработали в месяце: ${data.earners} из ${data.operators}`} />
       <KPI label="Медианный баланс" value={coins(data.median_balance)} unit="коинов" />
       <KPI label="Магазин, ₸" value={coins(data.shop_tenge)} unit={budget ? `из ${coins(budget)}` : "без бюджета"} hint={`Курс: 1 коин = ${data.coin_rate_tenge.toLocaleString("ru-RU")} ₸`} />
+      {(data.coins_sold_tenge ?? 0) > 0 && <KPI label="Продажа коинов" value={tenge(data.coins_sold_tenge)} hint={`Куплено ${coins(data.issued.bought ?? 0)} коинов`} />}
     </div>
     <div className="economy-split">
       <Card title="Откуда пришли коины" subtitle={`Всего ${coins(data.total_issued)}`} padded={false}><Lines entries={Object.entries(data.issued).map(([key, value]) => [ISSUED[key as keyof EconomyReport["issued"]], value])} total={data.total_issued} /></Card>

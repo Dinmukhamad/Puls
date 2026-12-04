@@ -465,6 +465,7 @@ async def seed_reference_data(session: AsyncSession) -> dict[str, int]:
         "metrics": 0,
         "nominations": 0,
         "shop_items": 0,
+        "coin_packages": 0,
         "badges": 0,
         "users": 0,
     }
@@ -480,6 +481,11 @@ async def seed_reference_data(session: AsyncSession) -> dict[str, int]:
     await ensure(MetricDefinition, DEFAULT_METRICS, "metrics")
     await ensure(NominationDefinition, DEFAULT_NOMINATIONS, "nominations")
     await ensure(ShopItem, DEFAULT_SHOP_ITEMS, "shop_items")
+    # Пакеты коинов за деньги (docs/COIN_PURCHASE.md); продаются, только если оплата подключена.
+    from app.models.payment import CoinPackage
+    from app.services.coin_purchase import DEFAULT_PACKAGES
+
+    await ensure(CoinPackage, DEFAULT_PACKAGES, "coin_packages")
     await ensure(BadgeDefinition, DEFAULT_BADGES, "badges")
 
     await get_rules(session)

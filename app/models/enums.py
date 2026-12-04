@@ -60,6 +60,7 @@ class TxType(StrEnum):
     CITY_CONTRIBUTION = "city_contribution"  # добровольный взнос в общий проект района
     FINE = "fine"  # штраф за опоздание или посторонний сайт
     GAME_STAKE = "game_stake"  # платный спин ленты удачи или билет розыгрыша
+    COIN_PURCHASE = "coin_purchase"  # коины, купленные оператором за деньги (не заработок)
 
 
 #: Группировка типов для фильтра истории (п. 4.1.3).
@@ -76,6 +77,7 @@ TX_GROUPS: dict[str, tuple[TxType, ...]] = {
         TxType.LEARNING_REWARD,
         TxType.GAME_REWARD,
         TxType.ACHIEVEMENT_REWARD,
+        TxType.COIN_PURCHASE,
     ),
     "writeoff": (TxType.MANUAL_DEBIT, TxType.CORRECTION, TxType.FINE),
     "purchase": (

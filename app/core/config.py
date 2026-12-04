@@ -65,6 +65,22 @@ class Settings(BaseSettings):
     #: Каталог нужен только для IAM-токена; с API-ключом его можно не задавать.
     YANDEX_FOLDER_ID: str = Field(default="", pattern=r"^(?:[a-z0-9]{1,50})?$")
 
+    # --- Покупка коинов за деньги (docs/COIN_PURCHASE.md) ---
+    #: Пусто - покупка выключена; "freedompay" - оплата через Freedom Pay;
+    #: "test" - учебная страница оплаты без денег, работает только при DEBUG=true.
+    PAYMENTS_PROVIDER: str = Field(default="", pattern=r"^(?:|freedompay|test)$")
+    FREEDOMPAY_API_URL: str = "https://api.freedompay.kz"
+    FREEDOMPAY_MERCHANT_ID: str = Field(default="", pattern=r"^\d{0,20}$")
+    #: Секретный ключ для приёма платежей из кабинета Freedom Pay. Только на сервере.
+    FREEDOMPAY_SECRET_KEY: SecretStr = SecretStr("")
+    #: Тестовые платежи Freedom Pay (тестовые карты, без денег). В бою - false: тогда
+    #: уведомление о тестовом платеже отклоняется и коины за него не зачисляются.
+    FREEDOMPAY_TESTING_MODE: bool = False
+    #: Публичные адреса: Freedom Pay шлёт уведомления на API и возвращает покупателя на сайт.
+    #: Например https://puls.example.kz (без /api/v1 и без косой черты в конце).
+    PUBLIC_API_URL: str = ""
+    PUBLIC_WEB_URL: str = ""
+
     # --- ИИ в голосовом тренажёре (Claude) ---
     #: Ключ Anthropic API. Пустой ключ отключает ИИ: водитель отвечает по ключевым словам,
     #: звонки из конструктора оценивает наставник.

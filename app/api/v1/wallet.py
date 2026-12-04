@@ -23,6 +23,7 @@ from app.schemas.wallet import (
     WalletSummary,
     WalletTransaction,
 )
+from app.services.coins import NOT_EARNED
 
 router = APIRouter(tags=["Кошелёк"])
 HistoryKind = Literal["accrual", "writeoff", "refund", "purchase"]
@@ -74,7 +75,7 @@ async def report(session, viewer, visibility, pagination, date_from, date_to, ki
                         case(
                             (
                                 (CoinTransaction.amount > 0)
-                                & (CoinTransaction.tx_type != TxType.PURCHASE_REFUND),
+                                & CoinTransaction.tx_type.not_in(NOT_EARNED),
                                 CoinTransaction.amount,
                             ),
                             else_=0,
@@ -91,6 +92,19 @@ async def report(session, viewer, visibility, pagination, date_from, date_to, ki
                         case(
                             (
                                 CoinTransaction.tx_type == TxType.PURCHASE_REFUND,
+                                CoinTransaction.amount,
+                            ),
+                            else_=0,
+                        )
+                    ),
+                    0,
+                ),
+                # Coins bought for money (docs/COIN_PURCHASE.md) are not an award.
+                func.coalesce(
+                    func.sum(
+                        case(
+                            (
+                                CoinTransaction.tx_type == TxType.COIN_PURCHASE,
                                 CoinTransaction.amount,
                             ),
                             else_=0,
@@ -180,6 +194,7 @@ async def report(session, viewer, visibility, pagination, date_from, date_to, ki
             awarded=aggregate[0],
             spent=aggregate[1],
             refunded=aggregate[2],
+            bought=aggregate[3],
         ),
         history=Page.build(items, total, pagination.page, pagination.size),
     )
