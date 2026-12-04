@@ -1,0 +1,34 @@
+/* «Мой мини-город» at the top of the operator's home screen (MiniCityCard.tsx). */
+.mini-city { display:grid; grid-template-columns:minmax(220px,.8fr) minmax(0,1.6fr); align-items:stretch; overflow:hidden; border-radius:var(--radius-xl); border:1px solid var(--separator); box-shadow:var(--shadow-card); background:linear-gradient(135deg,color-mix(in srgb,#64c2e4 18%,var(--surface-primary)),var(--surface-primary) 50%,color-mix(in srgb,#7ccf6a 16%,var(--surface-primary))); }
+.mini-city__text { display:flex; flex-direction:column; gap:var(--sp-3); padding:var(--sp-6); min-width:0; }
+.mini-city__eyebrow { font-size:var(--text-micro); font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--text-secondary); }
+.mini-city__text h2 { margin:0; font-size:22px; line-height:1.2; }
+.mini-city__text > p { margin:0; color:var(--text-secondary); font-size:15px; line-height:1.45; }
+.mini-city__meter { height:8px; border-radius:8px; background:color-mix(in srgb,var(--text-primary) 9%,transparent); overflow:hidden; }
+.mini-city__meter > span { display:block; height:100%; border-radius:inherit; background:linear-gradient(90deg,#7ccf6a,#64c2e4); transition:width .45s var(--ease-standard,ease); }
+.mini-city__count { margin:0; font-size:14px; color:var(--text-secondary); }
+.mini-city__count strong { color:var(--text-primary); }
+.mini-city__actions { display:flex; flex-wrap:wrap; gap:var(--sp-2); margin-top:auto; }
+
+.mini-city__stage { position:relative; min-height:300px; }
+.mini-city__stage canvas { position:absolute; inset:0; width:100%; height:100%; display:block; cursor:grab; touch-action:pan-y; outline:none; }
+.mini-city__stage canvas.is-dragging { cursor:grabbing; }
+.mini-city__stage canvas:focus-visible { box-shadow:inset 0 0 0 3px var(--accent-primary); border-radius:var(--radius-l); }
+.mini-city__stage.is-failed { display:none; }
+.mini-city:has(.is-failed) { grid-template-columns:minmax(0,1fr); }
+.mini-city__placeholder { position:absolute; inset:0; display:grid; place-items:center; pointer-events:none; }
+.mini-city__placeholder span { width:min(70%,320px); aspect-ratio:2.2; border-radius:50%; background:radial-gradient(closest-side,color-mix(in srgb,#7ccf6a 45%,transparent),transparent); animation:mini-city-breathe 1.6s ease-in-out infinite; }
+.mini-city__hint { position:absolute; left:50%; bottom:14px; transform:translateX(-50%); padding:6px 12px; border-radius:var(--radius-pill); background:color-mix(in srgb,var(--surface-opaque) 85%,transparent); box-shadow:var(--shadow-sm); font-size:13px; font-weight:650; pointer-events:none; animation:mini-city-nudge 2.4s ease-in-out infinite; }
+
+@keyframes mini-city-breathe { 50% { opacity:.55; transform:scale(.96); } }
+@keyframes mini-city-nudge { 0%,100% { transform:translateX(-50%); } 50% { transform:translateX(calc(-50% + 8px)); } }
+
+@media (max-width: 760px) {
+  .mini-city { grid-template-columns:minmax(0,1fr); }
+  .mini-city__text { padding:var(--sp-4) var(--sp-4) 0; }
+  .mini-city__stage { min-height:270px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mini-city__placeholder span, .mini-city__hint { animation:none; }
+  .mini-city__meter > span { transition:none; }
+}

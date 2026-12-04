@@ -27,6 +27,8 @@
 .cabinet-wallet__reserve { font-size: var(--text-caption); color: var(--text-secondary); line-height: 1.5; }
 .cabinet-wallet__actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2); }
 .cabinet-wallet__actions > a { text-align: center; white-space: normal; padding-inline: var(--sp-2); }
+/* Three actions (shop, buy coins, history): the third takes the whole second row instead of half of it. */
+.cabinet-wallet__actions > a:nth-child(3):last-child { grid-column: 1 / -1; }
 .cabinet-transactions { list-style: none; padding: 0; margin: 0; }
 .cabinet-transaction { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-4) 0; }
 .cabinet-transaction:first-child { padding-top: 0; }

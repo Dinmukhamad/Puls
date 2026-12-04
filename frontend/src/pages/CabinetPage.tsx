@@ -10,6 +10,7 @@ import { coins, coinsWithUnit, plural } from "../utils/format";
 import { WeekMetricsCard } from "./WeekMetricsCard";
 import { RecentTransactions, WalletCard } from "./CabinetWallet";
 import { CabinetLearning } from "./CabinetLearning";
+import { MiniCityCard } from "./MiniCityCard";
 import "./cabinet.css";
 
 function greeting(): string {
@@ -54,6 +55,7 @@ export function CabinetPage() {
       </div>
 
       <p className="cabinet-greeting">{greeting()}, {firstName}. Каждый шаг — ваш прогресс.</p>
+      <MiniCityCard />
       <div className="cabinet-overview">
         <ProgressCard balance={balance} />
         <WalletCard balance={balance} />
